@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+media_processing.db
+uploads/*
+results/*
+!uploads/.gitkeep
+!results/.gitkeep

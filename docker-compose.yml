@@ -1,0 +1,8 @@
+services:
+  media-lens:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./uploads:/app/uploads
+      - ./results:/app/results

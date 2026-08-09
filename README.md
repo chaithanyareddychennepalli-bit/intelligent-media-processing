@@ -1,721 +1,279 @@
-MediaLens — Intelligent Media Processing Pipeline
+# MediaLens — Intelligent Media Processing Pipeline
 
-A FastAPI-based web application for asynchronous vehicle-image analysis. Users can upload a vehicle image, receive a unique processing ID, and retrieve structured image-quality analysis results through the web interface or API.
+A FastAPI-based web application for asynchronous vehicle-image analysis. Users upload a vehicle image, receive a unique processing ID, and can view structured image-quality results through the web interface or API.
 
-1. Project Overview
+## 1. Project Overview
 
-MediaLens accepts vehicle images and performs automated checks to identify possible image-quality issues.
+MediaLens accepts vehicle images and performs automated media-quality checks such as blur detection, brightness analysis, duplicate detection, image-dimension validation, screenshot heuristics, and optional OCR/Indian plate-format validation.
 
-The pipeline currently supports:
+## 2. Architecture
 
-Blur detection
-Brightness analysis
-Duplicate detection
-Image-dimension validation
-Screenshot detection heuristic
-Optional OCR and Indian number-plate format validation
-Image metadata extraction
-
-The goal is not perfect ML accuracy, but to provide a practical and explainable media-processing pipeline that can identify possible problems in uploaded vehicle images.
-
-2. Architecture
-                    User / Browser
-                          |
-                          v
-                  MediaLens Web UI
-                          |
-                          v
-                    FastAPI API
-                          |
-              +-----------+-----------+
-              |                       |
-              v                       v
-        SQLite Database         Local File Storage
-              |                       |
-              +-----------+-----------+
-                          |
-                          v
-                Background Processing
-                          |
-                          v
-                   Image Analyzer
-                          |
-          +---------------+---------------+
-          |       |       |       |       |
-          v       v       v       v       v
-        Blur   Bright  Duplicate  Size  Screenshot
-                          |
-                          v
-                   Optional OCR
-                          |
-                          v
-                 Structured Results
-                          |
-                          v
-                  Status / Results API
-                          |
-                          v
-                     Web UI
-Main Components
-
-Frontend
-
-Browser-based MediaLens interface
-Image upload
-Image preview
-Processing status
-Analysis results display
-
+```text
+User / Browser
+      |
+      v
+MediaLens Web UI
+      |
+      v
 FastAPI Backend
-
-Handles API requests
-Validates uploaded files
-Creates processing IDs
-Serves the web application
-Provides Swagger/OpenAPI documentation
-
-SQLite Database
-
-Stores processing information
-Stores job status
-Stores metadata and analysis information
-
-Local File Storage
-
-Stores uploaded vehicle images
-
+      |
+      +-------------------+
+      |                   |
+      v                   v
+SQLite Database       Local File Storage
+      |
+      v
 Background Processing
-
-Processes uploaded images after the upload request returns
-
+      |
+      v
 Image Analyzer
-
-Performs image-quality checks
-Generates structured analysis results
-3. Service Flow
-User selects image
-       |
-       v
-POST /api/v1/images/upload
-       |
-       v
-Validate image
-       |
-       v
-Save image
-       |
-       v
-Create processing ID
-       |
-       v
-Return processing ID
-       |
-       v
-Background analysis
-       |
-       v
-Update status
-       |
-       +----> completed
-       |
-       +----> failed
-Detailed Flow
-The user selects a vehicle image.
-The frontend sends the image to:
-POST /api/v1/images/upload
-The backend validates the uploaded file.
-The image is stored locally.
-A unique processing ID is generated.
-Processing metadata is stored in SQLite.
-The API immediately returns the processing ID with pending status.
-Background processing starts.
-Image-quality checks are performed.
-Results are stored.
-The processing status becomes completed or failed.
-The frontend retrieves and displays the results.
-4. Processing Flow
-Image Upload
-     |
-     v
-File Validation
-     |
-     v
-Save Image + Metadata
-     |
-     v
-Generate Processing ID
-     |
-     v
-Pending
-     |
-     v
-Background Processing
-     |
-     +----> Blur Detection
-     |
-     +----> Brightness Analysis
-     |
-     +----> Duplicate Detection
-     |
-     +----> Dimension Validation
-     |
-     +----> Screenshot Heuristic
-     |
-     +----> Optional OCR
-     |
-     +----> Indian Plate Validation
-     |
-     v
-Store Results
-     |
-     v
-Completed
-
-If an exception occurs during processing:
-
-Processing Error
       |
       v
-Status = failed
-      |
-      v
-Failure Reason Stored
-5. Queue / Background Strategy
-
-The current implementation uses FastAPI BackgroundTasks as a lightweight background-processing mechanism.
-
-The upload API does not wait for the complete image analysis. Instead, it:
-
-Accepts the image.
-Stores the image and metadata.
-Creates a processing ID.
-Returns the processing ID.
-Performs image analysis in the background.
-
-The processing lifecycle is:
-
-pending → processing → completed
-                         |
-                         └── failed
-Why BackgroundTasks?
-
-FastAPI BackgroundTasks was selected because it:
-
-Is simple to configure
-Does not require an external message broker
-Is suitable for a local take-home demonstration
-Allows the upload API to return quickly
-Production Improvement
-
-For a production system, the background mechanism could be replaced with a durable queue such as:
-
-RabbitMQ
-Amazon SQS
-BullMQ
-
-Multiple workers could then process images independently.
-
-6. Image Analysis
-
-The system performs multiple meaningful checks.
-
-6.1 Blur Detection
-
-An edge-based image sharpness measurement is used to estimate whether an image is blurry.
-
-Sharp image → higher edge score → PASS
-Blurry image → lower edge score → possible issue
-6.2 Brightness Analysis
-
-The average brightness of the image is calculated.
-
-Normal brightness → PASS
-Very low brightness → possible low-light issue
-6.3 Duplicate Detection
-
-A SHA-256 content hash is generated for the uploaded image.
-
-If the same image content has already been uploaded, the hash can be used to identify an exact duplicate.
-
-6.4 Image Dimensions
-
-The width and height of the uploaded image are checked against the minimum recommended dimensions.
-
-6.5 Screenshot Heuristic
-
-Common screenshot dimensions are checked to identify images that may have been captured from a screen.
-
-This is a heuristic and does not guarantee that an image is a screenshot.
-
-6.6 OCR / Number Plate Validation
-
-OCR support is optional.
-
-When Tesseract is available, the system can attempt to extract text from the image and perform an Indian vehicle-registration-format heuristic.
-
-The application can still run when OCR is unavailable.
-
-7. AI Usage Disclosure
-
-AI tools were used during development to assist with project structure, implementation ideas, debugging, error diagnosis, frontend development, and documentation.
-
-Where AI Was Used
-
-AI assistance was used for:
-
-Project structure suggestions
-FastAPI implementation guidance
-API design ideas
-Frontend/UI development
-Image-analysis implementation ideas
-Debugging Python and dependency errors
-README preparation
-Testing and troubleshooting guidance
-What AI Helped With
-
-AI helped accelerate development by providing implementation approaches, explaining errors, suggesting code structures, and helping document the system.
-
-The generated suggestions were adapted to the actual project rather than being used blindly.
-
-Where AI Output Was Wrong or Required Correction
-
-Some generated suggestions required correction during implementation.
-
-For example, dependency installation caused issues with package compatibility in the Python environment. In particular, installing some versions of NumPy resulted in build/metadata-generation errors.
-
-The dependency setup was adjusted and tested locally until the application could run successfully.
-
-Some generated implementation suggestions also required changes to match the actual project structure and the behavior of the existing FastAPI application.
-
-How AI-Generated Code Was Validated
-
-The generated code and suggestions were validated by running the project locally.
-
-Testing included:
-
-Starting the FastAPI server
-Opening the MediaLens web interface
-Uploading a vehicle image
-Checking the generated processing ID
-Checking processing status
-Retrieving analysis results
-Testing Swagger UI
-Testing image-quality checks
-Checking optional OCR behavior
-Checking API responses
-
-The final implementation was retained only after verifying its behavior locally.
-
-8. Design Decisions
-FastAPI
-
-FastAPI was selected because it provides:
-
-Lightweight Python API development
-Automatic request validation
-Automatic OpenAPI documentation
-Swagger UI
-Easy integration with background processing
-SQLite
-
-SQLite was selected for the demonstration because:
-
-It requires minimal configuration
-It provides persistent storage
-It is easy to run locally
-It is sufficient for a small take-home project
-
-For a production deployment, PostgreSQL would be a stronger choice.
-
-Local File Storage
-
-Uploaded images are stored locally to keep the project simple and easy to run.
-
-For production, object storage such as Amazon S3 could be used.
-
-BackgroundTasks
-
-FastAPI BackgroundTasks provides a simple asynchronous processing mechanism without requiring an external queue.
-
 Structured Results
+      |
+      v
+Status / Results APIs
+      |
+      v
+Web UI
+```
 
-Analysis results are returned as structured JSON so that both the web interface and API clients can consume them easily.
+### Main components
 
-Optional OCR
+- **Frontend:** Browser dashboard for image upload, preview, status, and results.
+- **FastAPI backend:** Handles HTTP/API requests and serves the web UI.
+- **SQLite:** Persists processing metadata and job state.
+- **Local storage:** Stores uploaded images and generated result data.
+- **Background processing:** Runs image analysis after the upload request returns.
+- **Image analyzer:** Performs the quality and metadata checks.
 
-OCR is optional because the main image-analysis pipeline should continue working even when the external Tesseract dependency is unavailable.
+## 3. Service Flow
 
-9. Trade-offs
+1. The user selects a vehicle image in the web interface.
+2. The frontend sends the image to `POST /api/v1/images/upload`.
+3. The backend validates and stores the image.
+4. A unique processing ID is created and saved.
+5. The API immediately returns the processing ID and `pending` status.
+6. Background processing analyzes the image.
+7. The job status changes to `processing` and then `completed` or `failed`.
+8. The user can query the status and retrieve results using the processing ID.
+9. The web interface displays the structured analysis results.
 
-The implementation intentionally prioritizes simplicity, clarity, and local reproducibility.
+## 4. Processing Flow
 
-SQLite vs PostgreSQL
+```text
+Upload
+  |
+  v
+Validate file
+  |
+  v
+Save image + metadata
+  |
+  v
+Create processing ID
+  |
+  v
+Pending
+  |
+  v
+Background worker
+  |
+  +--> Blur detection
+  +--> Brightness analysis
+  +--> Duplicate check
+  +--> Dimension validation
+  +--> Screenshot heuristic
+  +--> Optional OCR / plate validation
+  |
+  v
+Store structured results
+  |
+  v
+Completed
+```
 
-Advantage:
+If processing fails, the job is marked `failed` and a failure reason is recorded.
 
-Easy setup
-No external database server required
+## 5. Queue / Background Strategy
 
-Trade-off:
+The current implementation uses FastAPI `BackgroundTasks` as a lightweight application-level background strategy. This keeps the demo simple and avoids requiring an external broker during local setup.
 
-Not ideal for high-concurrency production workloads
-Local Storage vs Object Storage
+The upload request does not wait for all image analysis to finish. It returns a processing ID first, while the analysis runs in the background.
 
-Advantage:
+For production, the background mechanism can be replaced with a durable queue such as RabbitMQ, Amazon SQS, or BullMQ. Multiple workers could then process jobs independently.
 
-Simple local execution
-No cloud configuration required
+## 6. Image Analysis / AI Usage
 
-Trade-off:
+The current implementation uses practical computer-vision and heuristic checks rather than requiring a large AI model.
 
-Not suitable for distributed production environments
-BackgroundTasks vs Durable Queue
+- **Blur detection:** Estimates image sharpness using an edge-based heuristic.
+- **Brightness:** Calculates average image brightness and checks for low-light conditions.
+- **Duplicate detection:** Uses a SHA-256 content hash to identify exact duplicates.
+- **Dimensions:** Validates image width and height against a minimum recommended size.
+- **Screenshot heuristic:** Checks for common screen-capture dimensions.
+- **OCR:** Optional Tesseract integration can extract text and provide Indian registration-format heuristics when Tesseract is installed.
 
-Advantage:
+## 7. Design Decisions
 
-Simple
-No external infrastructure required
+- **FastAPI:** Chosen for a lightweight Python API and automatic OpenAPI/Swagger documentation.
+- **SQLite:** Keeps local setup simple while providing persistent job metadata.
+- **Local file storage:** Avoids cloud-storage configuration for the take-home demonstration.
+- **BackgroundTasks:** Provides asynchronous processing without requiring an external queue for the demo.
+- **Structured JSON results:** Makes results easy for both the browser UI and API clients to consume.
+- **Optional OCR:** The application remains usable when Tesseract is not installed.
 
-Trade-off:
+## 8. Trade-offs
 
-Not a durable distributed job queue
-Heuristics vs ML Models
+The implementation prioritizes simplicity, reproducibility, and easy local execution.
 
-Advantage:
+- SQLite is easier to configure than a production database but is not ideal for high-concurrency workloads.
+- Local file storage is simple but does not provide the durability and sharing benefits of object storage.
+- FastAPI BackgroundTasks is convenient for a demo but is not a durable distributed queue.
+- Heuristic image checks are fast and transparent but are not equivalent to a specialized production ML model.
+- OCR is optional so that the core pipeline does not fail when the external Tesseract dependency is unavailable.
 
-Fast
-Explainable
-Easy to test
-No expensive model infrastructure
+## 9. Scalability
 
-Trade-off:
+For production scale, the architecture can be extended by:
 
-Heuristic results are not equivalent to a specialized production ML model
-Optional OCR
+- Replacing local storage with S3-compatible object storage.
+- Replacing SQLite with PostgreSQL.
+- Replacing BackgroundTasks with a durable message queue.
+- Running multiple background workers.
+- Running multiple API instances behind a load balancer.
+- Adding centralized logging and monitoring.
+- Adding rate limiting and authentication.
+- Adding retry policies and dead-letter queues.
 
-Advantage:
+## 10. Failure Handling
 
-Core application works without Tesseract
+Possible failures include invalid file types, corrupted images, unsupported image data, processing exceptions, and unavailable optional OCR dependencies.
 
-Trade-off:
+The processing lifecycle supports:
 
-Number-plate OCR functionality is limited when OCR is unavailable
-10. Scalability
+- `pending`
+- `processing`
+- `completed`
+- `failed`
 
-The current implementation is designed for local demonstration but can be extended for production.
+When processing cannot be completed, the job is marked `failed` and a failure reason can be returned through the status API.
 
-Database
+For production, retry limits, structured error logging, dead-letter queues, and alerting should be added.
 
-Replace:
+## 11. API Endpoints
 
-SQLite
+### Health
 
-with:
-
-PostgreSQL
-Storage
-
-Replace local storage with:
-
-S3 / S3-compatible object storage
-Queue
-
-Replace FastAPI BackgroundTasks with:
-
-RabbitMQ / Amazon SQS / BullMQ
-Workers
-
-Multiple background workers can process images concurrently.
-
-API Scaling
-
-Multiple FastAPI instances can run behind a load balancer.
-
-Additional Production Improvements
-Authentication
-Authorization
-Rate limiting
-Centralized logging
-Monitoring
-Distributed tracing
-Retry mechanisms
-Dead-letter queues
-Metrics
-Object-storage lifecycle management
-11. Failure Handling
-
-The system handles possible failures such as:
-
-Invalid file types
-Unsupported image formats
-Corrupted images
-Image-processing exceptions
-Missing optional OCR dependency
-Invalid processing IDs
-Processing States
-pending
-   |
-   v
-processing
-   |
-   +------> completed
-   |
-   +------> failed
-
-When processing fails, the system records the failure state and failure reason.
-
-The status API can then return the failure information.
-
-Production Failure Improvements
-
-A production version could additionally use:
-
-Retry limits
-Exponential backoff
-Dead-letter queues
-Structured error logging
-Monitoring and alerts
-Worker health checks
-12. API Endpoints
-Health Check
-GET /health
+`GET /health`
 
 Checks whether the service is running.
 
-Upload Image
-POST /api/v1/images/upload
+### Upload
+
+`POST /api/v1/images/upload`
 
 Uploads an image and starts asynchronous processing.
 
-Processing Status
-GET /api/v1/images/{processing_id}/status
+### Status
+
+`GET /api/v1/images/{processing_id}/status`
 
 Returns the current processing state.
 
-Analysis Results
-GET /api/v1/images/{processing_id}/results
+### Results
 
-Returns structured analysis results.
+`GET /api/v1/images/{processing_id}/results`
 
-Uploaded Image
-GET /api/v1/images/{processing_id}/image
+Returns the structured analysis results after processing completes.
 
-Returns the uploaded image.
+### Image
 
-13. Sample API Workflow
-Step 1 — Upload
-POST /api/v1/images/upload
+`GET /api/v1/images/{processing_id}/image`
 
-Example response:
+Returns the uploaded image associated with a processing ID.
 
-{
-  "processing_id": "9f84117c-0abb-4e7a-8b06-4a0a54bcffce",
-  "status": "pending",
-  "message": "Image accepted and queued for analysis."
-}
-Step 2 — Check Status
-GET /api/v1/images/{processing_id}/status
+## 12. How to Run the Project
 
-Example:
+### Windows PowerShell
 
-{
-  "processing_id": "9f84117c-0abb-4e7a-8b06-4a0a54bcffce",
-  "status": "completed",
-  "failure_reason": null
-}
-Step 3 — Get Results
-GET /api/v1/images/{processing_id}/results
-
-The API returns structured results containing the image-quality checks and metadata.
-
-14. How to Run the Project
-Requirements
-Python
-VS Code
-pip
-Windows PowerShell
-
-Open the project folder in VS Code.
+Open the terminal in the project folder.
 
 Create the virtual environment:
 
+```powershell
 python -m venv .venv
+```
 
-Activate the environment:
+Activate it:
 
+```powershell
 .\.venv\Scripts\Activate.ps1
+```
 
-Install the dependencies:
+Install dependencies:
 
+```powershell
 python -m pip install -r requirements.txt
+```
 
-Start the FastAPI server:
+Start the server:
 
+```powershell
 python -m uvicorn app.main:app --reload
+```
 
-The server should show:
+Open the website:
 
-Uvicorn running on http://127.0.0.1:8000
-Open the Web Application
+`http://127.0.0.1:8000/`
 
-Open:
+Open Swagger API documentation:
 
-http://127.0.0.1:8000/
-Open Swagger UI
+`http://127.0.0.1:8000/docs`
 
-Open:
+## 13. Testing
 
-http://127.0.0.1:8000/docs
-15. Using the Web Application
-Open:
-http://127.0.0.1:8000/
-Click the image upload area.
-Select a vehicle image.
-Preview the selected image.
-Click Process Image.
-Wait for processing to complete.
-View the analysis results on the right side.
+Run the automated tests with:
 
-The results can include:
-
-Overall assessment
-Confidence
-Blur detection
-Brightness
-Duplicate check
-Image dimensions
-Screenshot heuristic
-Indian plate format
-OCR information
-Image metadata
-16. Swagger Testing
-
-Swagger UI is available at:
-
-http://127.0.0.1:8000/docs
-
-To test the API:
-
-Open Swagger.
-Expand:
-POST /api/v1/images/upload
-Click Try it out.
-Select an image.
-Click Execute.
-Copy the returned processing_id.
-Open:
-GET /api/v1/images/{processing_id}/status
-Enter the processing ID.
-Click Execute.
-Wait until the status is:
-completed
-Open:
-GET /api/v1/images/{processing_id}/results
-Enter the same processing ID.
-Click Execute.
-View the analysis results.
-17. Testing
-
-Run automated tests with:
-
+```powershell
 pytest -q
+```
 
-Manual testing can be performed using the web interface or Swagger UI.
+A manual API test can also be performed from Swagger:
 
-The main workflow tested is:
+1. Upload an image using `POST /api/v1/images/upload`.
+2. Copy the returned `processing_id`.
+3. Check `GET /api/v1/images/{processing_id}/status` until the status is `completed`.
+4. Call `GET /api/v1/images/{processing_id}/results` to view the analysis.
 
-Upload Image
-     ↓
+## 14. AI Usage Disclosure
+
+AI tools were used during development to assist with project structure, implementation ideas, debugging, error diagnosis, frontend development, and documentation. Generated suggestions were reviewed and validated by running the application and testing the upload, status, and results workflow.
+
+## 15. Project Workflow
+
+```text
+Choose Image
+    |
+    v
+Upload
+    |
+    v
 Processing ID
-     ↓
-Background Processing
-     ↓
-Status Check
-     ↓
-Completed
-     ↓
-Results API
-18. Assumptions
+    |
+    v
+Background Analysis
+    |
+    v
+Completed / Failed
+    |
+    v
+Retrieve Results
+    |
+    v
+Display Results
+```
 
-The project makes the following assumptions:
+## 16. Conclusion
 
-Uploaded files are valid image files.
-Local file storage is acceptable for the demonstration.
-SQLite is sufficient for the local implementation.
-Image-quality checks are heuristic and should not be treated as perfect ML predictions.
-OCR is optional and depends on Tesseract availability.
-Screenshot and plate-format checks are heuristic indicators.
-Exact duplicate detection is based on image-content hashing.
-19. Future Improvements
-
-With additional development time, the project could be improved by adding:
-
-PostgreSQL
-S3/object storage
-RabbitMQ or SQS
-Multiple processing workers
-Retry mechanisms
-Dead-letter queues
-Advanced computer-vision models
-Better OCR
-Vehicle detection
-Number-plate detection
-Authentication
-Rate limiting
-Docker/Docker Compose
-Monitoring and logging
-Automated CI/CD
-Performance benchmarking
-20. Project Workflow
-                    Select Vehicle Image
-                            |
-                            v
-                         Upload
-                            |
-                            v
-                    Generate ID
-                            |
-                            v
-                         Pending
-                            |
-                            v
-                  Background Processing
-                            |
-             +--------------+--------------+
-             |              |              |
-             v              v              v
-          Quality        Metadata        OCR
-           Checks         Checks       (Optional)
-             |              |              |
-             +--------------+--------------+
-                            |
-                            v
-                     Store Results
-                            |
-                            v
-                 Completed / Failed
-                            |
-                            v
-                     Results API
-                            |
-                            v
-                      Web Interface
-21. Conclusion
-
-MediaLens provides an end-to-end asynchronous media-processing workflow for vehicle images.
-
-The system demonstrates:
-
-Image upload
-Unique processing IDs
-Metadata persistence
-Background processing
-Multiple image-quality checks
-Structured analysis results
-Processing status APIs
-Failure handling
-Optional OCR
-Swagger API documentation
-Browser-based web interface
-
-The implementation focuses on practical engineering decisions, explainable heuristics, simple local setup, and a clear path toward production scalability.
+MediaLens provides an end-to-end asynchronous media-processing workflow for vehicle images. It demonstrates upload handling, background processing, persistent job status, multiple image-quality checks, structured results, API documentation, and a browser-based user interface.
